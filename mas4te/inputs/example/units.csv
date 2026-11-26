@@ -1,0 +1,4 @@
+unit_id,role,location,load_profile,solar_profile,battery_kwh,tradeable_pct,risk_tolerance,trading_scope
+B_01,buy,aachen,load_0,pv_0,0,80,Low,All
+B_02,buy,aachen,load_1,pv_1,0,80,Low,All
+S_03,sell,aachen,load_2,pv_2,10,80,Low,All
