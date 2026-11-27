@@ -138,6 +138,80 @@ def test_battery_market_bids(mqtt_clients):
     ]
 
 
+def _battery_orders(unit_id, role, bids):
+    """Orders the battery market strategy makes from the bids of the agent of ``unit_id``."""
+    strategy = BatteryMarketStrategy(unit_id=unit_id, role=role, market_config=battery_market)
+    _agent_answers(strategy, lambda msg: bids)
+    unit = SimpleNamespace(id=unit_id, addr="addr", node="node0", electric_vehicle=None)
+    return strategy.calculate_bids(unit, BATTERY_PRODUCTS, market_config=battery_market)
+
+
+def test_battery_market_bids_keep_location_and_exclusive_id(mqtt_clients):
+    orders = _battery_orders(
+        "P_01",
+        "buy",
+        [
+            {"bid_id": 1, "quantity": 2, "price": 0.3, "blockchain_address": "0xab",
+             "location": "aachen", "exclusive_id": "excl_2.0"},
+            {"bid_id": 2, "quantity": 2, "price": 0.25, "blockchain_address": "0xab",
+             "location": "heerlen", "exclusive_id": "excl_2.0"},
+            # no location and no group (older agents, or NaN from the bidding curve)
+            {"bid_id": 3, "quantity": 1, "price": 0.1, "blockchain_address": "0xab"},
+            {"bid_id": 4, "quantity": 1, "price": 0.1, "blockchain_address": "0xab",
+             "location": "aachen", "exclusive_id": float("nan")},
+        ],
+    )
+    assert [(o["location"], o["exclusive_id"]) for o in orders] == [
+        ("aachen", "P_01_excl_2.0"),
+        ("heerlen", "P_01_excl_2.0"),
+        ("node0", None),
+        ("aachen", None),
+    ]
+
+
+def test_battery_market_clears_per_location_and_exclusive(mqtt_clients, monkeypatch):
+    """The 2 kWh step a buyer bids for two locations is awarded once, and the
+    groups of different buyers with the same name stay apart."""
+    monkeypatch.delenv("BRP_MARKET_RESULTS_URL", raising=False)
+
+    def buyer_bids(address):
+        return [
+            {"bid_id": 1, "quantity": 2, "price": 0.3, "blockchain_address": address,
+             "location": "aachen", "exclusive_id": "excl_2.0"},
+            {"bid_id": 2, "quantity": 2, "price": 0.25, "blockchain_address": address,
+             "location": "heerlen", "exclusive_id": "excl_2.0"},
+        ]
+
+    orderbook = (
+        _battery_orders("B_01", "buy", buyer_bids("0xb1"))
+        + _battery_orders("B_02", "buy", buyer_bids("0xb2"))
+        + _battery_orders("S_01", "sell", [
+            {"bid_id": 1, "quantity": 2, "price": 0.1, "blockchain_address": "0xs1",
+             "location": "aachen"}])
+        + _battery_orders("S_02", "sell", [
+            {"bid_id": 1, "quantity": 2, "price": 0.1, "blockchain_address": "0xs2",
+             "location": "heerlen"}])
+    )
+
+    battery_market_clearing = importlib.import_module("battery_market_clearing")
+    clearing = battery_market_clearing.BatteryClearing(battery_market)
+    accepted, rejected, meta, _ = clearing.clear(orderbook, BATTERY_PRODUCTS)
+
+    awarded = {o["bid_id"]: o["accepted_volume"] for o in accepted + rejected}
+    # each buyer gets its step once, one in aachen and one in heerlen
+    assert awarded["B_01_1"] + awarded["B_01_2"] == pytest.approx(-2)
+    assert awarded["B_02_1"] + awarded["B_02_2"] == pytest.approx(-2)
+    assert awarded["S_01_1"] == pytest.approx(2)
+    assert awarded["S_02_1"] == pytest.approx(2)
+    assert {m["location"] for m in meta} == {"aachen", "heerlen"}
+
+    # sellers are matched only with buyers of their location
+    for order in accepted:
+        for match in json.loads(order["matches"]):
+            counterpart = next(o for o in orderbook if o["bid_id"] == match["bid_id"])
+            assert counterpart["location"] == order["location"]
+
+
 def test_eom_market_open_uses_the_eom_config(mqtt_clients):
     # the bidding params of a unit carry the battery market; the auction passes its own config
     strategy = CommunityEOMStrategy(unit_id="P_01", role="buy", market_config=battery_market)
