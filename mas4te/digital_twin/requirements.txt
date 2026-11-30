@@ -1,0 +1,9 @@
+# Run from this folder (assume/mas4te/digital_twin):  pip install -r requirements.txt
+# ASSUME (this repo, branch grid-sim), editable. It pulls battery-utility-calculator from GitHub.
+-e ../..
+# digital twin engine, pinned to a commit of MAS4TE/digital_twin
+digital_twin @ git+https://github.com/MAS4TE/digital_twin.git@7f30806de5ae751e830e0989f4d2128b44777400
+# notebook
+folium
+ipykernel
+numba

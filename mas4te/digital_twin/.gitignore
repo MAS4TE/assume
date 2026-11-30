@@ -1,0 +1,5 @@
+runs/
+assume.log
+# scenario data built from real meter weeks: shared by hand as data.zip, never pushed
+data/
+data.zip
