@@ -9,7 +9,7 @@ from battery_utility_calculator import Storage
 
 from assume.common.base import BaseUnit
 from assume.common.forecasts import Forecaster
-from assume.common.market_objects import Order
+from assume.common.market_objects import Order, Orderbook
 
 try:  # ElectricVehicle is only available in newer BUC versions
     from battery_utility_calculator import ElectricVehicle
@@ -18,6 +18,10 @@ except ImportError:  # pragma: no cover - depends on installed BUC version
 
 logger = logging.getLogger(__name__)
 EPS = 1e-4
+
+# product_type of the battery market: storage rent, not energy (see MarketConfig in
+# simulation.py); its price is a payment for the whole product duration
+STORAGE_PRODUCT = "storage"
 
 # static (non time series) parameters of a BUC ElectricVehicle that are
 # exposed in as_dict() and in the market_open message to the AI agents
@@ -101,6 +105,32 @@ class MAS4TEUnit(BaseUnit):
         self.previous_bids = previous_bids
         self.previous_accepted_bids = previous_accepted_bids
         self.previous_clearing_prices = previous_clearing_prices
+
+    def calculate_cashflow(self, product_type: str, orderbook: Orderbook):
+        """
+        Calculates the cashflow of the accepted orders.
+
+        On the battery market the price is the rent per kWh for the whole product
+        duration, so ``price * volume`` is paid once per product. It is spread evenly
+        over the product's time steps, so the sum over the product is the payment.
+        (``BaseUnit`` treats the price as a per time step price and books
+        ``price * volume * number of steps`` in every time step.)
+        Other products are calculated by ``BaseUnit``.
+        """
+        if product_type != STORAGE_PRODUCT:
+            return super().calculate_cashflow(product_type, orderbook)
+
+        for order in orderbook:
+            start = order["start_time"]
+            end_excl = order["end_time"] - self.index.freq
+            # buyers have a negative volume, so they pay and sellers receive
+            payment = float(
+                order.get("accepted_price", 0) * order.get("accepted_volume", 0)
+            )
+            steps = (order["end_time"] - start) / self.index.freq
+            self.outputs[f"{product_type}_cashflow"].loc[start:end_excl] += (
+                payment / steps
+            )
 
     def as_dict(self) -> dict:
         """

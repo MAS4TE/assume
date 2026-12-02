@@ -127,6 +127,8 @@ market and `mas4te/community_eom` for the community market, `<id>` the unit ID:
 
 Bids on the battery market: `bid_id`, `price`, `quantity` (positive, the sign comes from
 the role of the unit), `blockchain_address`, optionally `location` and `exclusive_id`.
+The `price` is the rent per kWh for the whole product (one week), paid once; the units'
+`storage_cashflow` spreads it evenly over the product's hours.
 Bids on the community market additionally name their period with `start_time` and the
 direction with `side` (`buy`/`sell`) or a signed `volume`. Details are in the docstrings
 of the strategies.
@@ -145,7 +147,7 @@ that is unreachable is logged and does not stop the simulation. The agents get t
 From the repository root:
 
 ```bash
-pytest tests/test_mas4te_battery_clearing.py tests/test_mas4te_market_strategies.py tests/test_mas4te_ev.py
+pytest tests/test_mas4te_unit.py tests/test_mas4te_battery_clearing.py tests/test_mas4te_market_strategies.py tests/test_mas4te_ev.py
 ```
 
 They need neither a broker, nor the BRP, nor the input data (tests that read

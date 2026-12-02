@@ -14,7 +14,7 @@ from clearing import BatteryClearing
 from dateutil import rrule as rr
 from dotenv import load_dotenv
 from strategies import BatteryMarketStrategy, CommunityEOMStrategy
-from units import MAS4TEUnit
+from units import STORAGE_PRODUCT, MAS4TEUnit
 
 try:  # ElectricVehicle is only available in newer BUC versions
     from battery_utility_calculator import ElectricVehicle
@@ -216,8 +216,9 @@ def init(world: World, n=1):
         ),
         opening_duration=timedelta(hours=1),
         market_mechanism="battery_clearing",
-        # storage rent, not energy: kept out of the units' power (outputs["energy"])
-        product_type="storage",
+        # storage rent, not energy: kept out of the units' power (outputs["energy"]),
+        # its price is paid once for the whole product (MAS4TEUnit.calculate_cashflow)
+        product_type=STORAGE_PRODUCT,
         market_products=[
             MarketProduct(
                 duration=timedelta(
