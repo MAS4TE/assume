@@ -12,6 +12,10 @@ not come from ASSUME itself but from external AI agents (`communications_agent`)
 ASSUME talks to via MQTT. After each clearing of the battery market, the trades are
 reported to the BRP (`brp-party`).
 
+What the MAS4TE project is, how this repository fits in and what it builds on is
+described in the [README of the repository](../README.md). This file covers the details
+of the simulation.
+
 ## Layout
 
 ```
