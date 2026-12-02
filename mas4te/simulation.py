@@ -119,25 +119,31 @@ def create_electric_vehicle(id, ev_type: str, ev_profile: dict, **kwargs):
     )
 
 
-def read_forecasts(start, end, id: int = 0, randomize: bool = False):
-    """Reads the forecasts for a specific time period and unit ID.
+def read_forecasts(start, end, id: str = "0", randomize: bool = False):
+    """Reads the forecasts for a specific time period and profile ID.
 
     Args:
         start (datetime): The start time of the forecast period.
         end (datetime): The end time of the forecast period.
-        id (int, optional): The ID of the unit to read forecasts for. Defaults to 0.
-        randomize (bool, optional): Whether to randomize the forecasts. Defaults to False. Overwrites the ID.
+        id (str, optional): The profile ID, i.e. the suffix of the columns
+            ``demand_<id>`` and ``solar_<id>``. Defaults to "0".
+        randomize (bool, optional): Pick a random profile present in both demand.csv
+            and solar.csv instead of ``id``. Defaults to False.
 
     Returns:
         dict: A dictionary containing the forecasts for the specified time period and unit ID.
     """
-    if randomize:
-        val = random.randint(0, 29)
-        id = "0" + str(val) if val < 10 else str(val)
-
     demand = pd.read_csv(DATA_DIR / "demand.csv", index_col=0, parse_dates=True)
     prices = pd.read_csv(DATA_DIR / "prices.csv", index_col=0, parse_dates=True)
     solar = pd.read_csv(DATA_DIR / "solar.csv", index_col=0, parse_dates=True)
+
+    if randomize:
+        ids = sorted(
+            {c.removeprefix("demand_") for c in demand if c.startswith("demand_")}
+            & {c.removeprefix("solar_") for c in solar if c.startswith("solar_")}
+        )
+        id = random.choice(ids)
+    id = str(id)
 
     demand_forecast = demand["demand" + "_" + id][start:end]
     wholesale_price = prices["wholesale"][start:end]

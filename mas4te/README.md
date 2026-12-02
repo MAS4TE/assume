@@ -25,7 +25,6 @@ mas4te/
     battery_market_clearing.py  #   BatteryClearing: optimisation, matching, BRP report
   example_data/        # input time series, NOT in git (see "Input data")
   .example.env         # template for .env
-  KPIs.ipynb           # evaluation of a simulation database
 ```
 
 The MAS4TE unit itself (`MAS4TEUnit`) is part of the ASSUME package:
@@ -96,8 +95,8 @@ as they are.
 | `ev.csv` | `ev_availability_<id>`, `ev_driving_consumption_kw_<id>` | Only for households with EV (`n_ev_households > 0`) |
 
 `<id>` is the profile ID the unit is created with in `init`: by default the index of the
-unit (`demand_0`, `demand_1`, …); with `randomize=True` a random, two-digit ID from `00`
-to `29`. A missing file stops the simulation with a `FileNotFoundError` naming its path.
+unit (`demand_0`, `demand_1`, …, without leading zeros); with `randomize=True` a random
+ID that exists in both `demand.csv` and `solar.csv`. A missing file stops the simulation with a `FileNotFoundError` naming its path.
 
 ## Interfaces
 
