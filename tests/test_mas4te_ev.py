@@ -2,10 +2,11 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Tests for the electric vehicle (EV) support of the MAS4TE units and LLMStrategy."""
+"""Tests for the electric vehicle (EV) support of the MAS4TE units and the MQTT agent strategies."""
 
 import importlib
 import json
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,8 +21,6 @@ from assume.common.fast_pandas import FastIndex
 from assume.common.forecasts import NaiveForecast
 from assume.common.market_objects import MarketConfig, MarketProduct
 from assume.units.mas4te import MAS4TEUnit, electric_vehicle_params
-from mas4te import mas4te_bidding_strategy as strategy_module
-from mas4te.mas4te_bidding_strategy import LLMStrategy
 
 try:
     from battery_utility_calculator import ElectricVehicle
@@ -33,7 +32,13 @@ requires_buc_ev = pytest.mark.skipif(
     reason="installed battery_utility_calculator has no ElectricVehicle",
 )
 
+# the mas4te scripts import their siblings directly, like simulation.py
 MAS4TE_DIR = Path(__file__).parent.parent / "mas4te"
+sys.path.insert(0, str(MAS4TE_DIR))
+strategy_module = importlib.import_module("mqtt_agent_strategy")
+BatteryMarketStrategy = importlib.import_module(
+    "battery_market_strategy"
+).BatteryMarketStrategy
 START = datetime(2023, 5, 8, 13)
 END = datetime(2023, 5, 22, 13)
 
@@ -127,12 +132,12 @@ def mqtt_client(monkeypatch):
     client.is_connected.return_value = True
     monkeypatch.setattr(strategy_module.mqtt, "Client", MagicMock(return_value=client))
     monkeypatch.setattr(strategy_module.time, "sleep", lambda *_: None)
-    monkeypatch.setattr(LLMStrategy, "_mqtt_clients", {})
+    monkeypatch.setattr(strategy_module.MQTTAgentStrategy, "_mqtt_clients", {})
     return client
 
 
 def _strategy(role="buy"):
-    return LLMStrategy(unit_id="B_01", role=role, market_config=market_config)
+    return BatteryMarketStrategy(unit_id="B_01", role=role, market_config=market_config)
 
 
 # ---------------------------------------------------------------- MAS4TEUnit
