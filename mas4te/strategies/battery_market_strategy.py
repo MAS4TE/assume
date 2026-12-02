@@ -2,7 +2,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-from mqtt_agent_strategy import MQTTAgentStrategy
+from .mqtt_agent_strategy import MQTTAgentStrategy
 
 
 class BatteryMarketStrategy(MQTTAgentStrategy):

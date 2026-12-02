@@ -3,8 +3,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import json
+import sys
 import uuid
 from datetime import datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pyomo.environ as pyo
@@ -12,8 +14,11 @@ import pytest
 from dateutil import rrule as rr
 
 from assume.common.market_objects import MarketConfig, MarketProduct
-from mas4te import battery_market_clearing as module
-from mas4te.battery_market_clearing import BatteryClearing, calculate_meta
+
+# import the package like simulation.py does, which runs as script from mas4te/
+sys.path.insert(0, str(Path(__file__).parent.parent / "mas4te"))
+from clearing import battery_market_clearing as module  # noqa: E402
+from clearing.battery_market_clearing import BatteryClearing, calculate_meta  # noqa: E402
 
 
 def _get_available_solver():

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import json
+import os
 import time
 from datetime import datetime
 
@@ -11,6 +12,21 @@ import paho.mqtt.client as mqtt
 from assume.common.base import BaseStrategy, BaseUnit
 from assume.common.market_objects import MarketConfig, Orderbook
 from assume.units.mas4te import electric_vehicle_params
+
+
+def mqtt_settings() -> dict:
+    """Broker of the AI agents, from the environment (see ``.example.env``).
+
+    Read when a strategy connects, so a ``.env`` loaded at the start of the
+    simulation is taken into account.
+    """
+    return {
+        "host": os.getenv("MQTT_HOST") or "localhost",
+        "port": int(os.getenv("MQTT_PORT") or "1883"),
+        "username": os.getenv("MQTT_USERNAME") or None,
+        "password": os.getenv("MQTT_PASSWORD") or None,
+        "tls": (os.getenv("MQTT_TLS") or "").strip().lower() in ("1", "true", "yes"),
+    }
 
 
 class MQTTAgentStrategy(BaseStrategy):
@@ -51,7 +67,12 @@ class MQTTAgentStrategy(BaseStrategy):
             )
             self.client.on_message = self.on_message
             self.client.on_connect = self.on_connect
-            self.client.connect("localhost", 1883, 60)
+            settings = mqtt_settings()
+            if settings["username"]:
+                self.client.username_pw_set(settings["username"], settings["password"])
+            if settings["tls"]:
+                self.client.tls_set()
+            self.client.connect(settings["host"], settings["port"], 60)
             self.client.loop_start()
             time.sleep(0.5)  # wait for connection to establish
             print(f"{str(self.unit_id)}, Subscribed to {self.TOPIC_BIDS}")

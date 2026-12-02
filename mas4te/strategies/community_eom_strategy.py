@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import pandas as pd
-from mqtt_agent_strategy import MQTTAgentStrategy
+from .mqtt_agent_strategy import MQTTAgentStrategy
 
 
 class CommunityEOMStrategy(MQTTAgentStrategy):

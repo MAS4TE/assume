@@ -1,18 +1,19 @@
-# SPDX-FileCopyrightText: MAS$TE Developers
+# SPDX-FileCopyrightText: MAS4TE Developers
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import logging
+import os
 import random
 from datetime import datetime, timedelta
+from pathlib import Path
 
 import pandas as pd
-from battery_market_clearing import BatteryClearing
-from battery_market_strategy import BatteryMarketStrategy
 from battery_utility_calculator import Storage
-from community_eom_strategy import CommunityEOMStrategy
+from clearing import BatteryClearing
 from dateutil import rrule as rr
 from dotenv import load_dotenv
+from strategies import BatteryMarketStrategy, CommunityEOMStrategy
 
 try:  # ElectricVehicle is only available in newer BUC versions
     from battery_utility_calculator import ElectricVehicle
@@ -27,6 +28,12 @@ from assume.markets.clearing_algorithms import PayAsClearRole
 
 log = logging.getLogger(__name__)
 
+MAS4TE_DIR = Path(__file__).resolve().parent
+# settings of the simulation, see .example.env
+load_dotenv(MAS4TE_DIR / ".env")
+# input time series (see README.md), independent of the working directory
+DATA_DIR = Path(os.getenv("MAS4TE_DATA_DIR") or MAS4TE_DIR / "example_data")
+
 # community energy-only market (CommunityEOM) next to the battery market,
 # off by default; True adds the market and lets every household bid on it
 ENABLE_COMMUNITY_EOM = False
@@ -40,7 +47,7 @@ EV_TYPES = {
 }
 
 
-def read_ev_profile(index, id: str = "0", data_dir: str = "./example_data"):
+def read_ev_profile(index, id: str = "0", data_dir: str | Path | None = None):
     """Reads the EV time series of profile ``id`` from ``ev.csv`` and aligns them to ``index``.
 
     ``ev.csv`` has one pair of columns per profile: ``ev_availability_<id>``
@@ -55,7 +62,7 @@ def read_ev_profile(index, id: str = "0", data_dir: str = "./example_data"):
     Args:
         index (FastIndex | pd.DatetimeIndex): The index of the simulation.
         id (str, optional): The profile ID. Defaults to "0".
-        data_dir (str, optional): Folder containing ``ev.csv``.
+        data_dir (str | Path, optional): Folder containing ``ev.csv``, ``DATA_DIR`` by default.
 
     Returns:
         dict: ``ev_availability`` and ``ev_driving_consumption_kw`` as pd.Series on ``index``.
@@ -64,7 +71,7 @@ def read_ev_profile(index, id: str = "0", data_dir: str = "./example_data"):
         index = index.as_datetimeindex()
 
     profiles = pd.read_csv(
-        f"{data_dir}/ev.csv", index_col=0, parse_dates=True, comment="#"
+        Path(data_dir or DATA_DIR) / "ev.csv", index_col=0, parse_dates=True, comment="#"
     )
     result = {}
     for name in ("ev_availability", "ev_driving_consumption_kw"):
@@ -128,24 +135,16 @@ def read_forecasts(start, end, id: int = 0, randomize: bool = False):
         val = random.randint(0, 29)
         id = "0" + str(val) if val < 10 else str(val)
 
-    demand_forecast = pd.read_csv(
-        "./example_data/demand.csv", index_col=0, parse_dates=True
-    )["demand" + "_" + id][start:end]
-    wholesale_price = pd.read_csv(
-        "./example_data/prices.csv", index_col=0, parse_dates=True
-    )["wholesale"][start:end]
-    eeg_price = pd.read_csv("./example_data/prices.csv", index_col=0, parse_dates=True)[
-        "eeg"
-    ][start:end]
-    community_price = pd.read_csv(
-        "./example_data/prices.csv", index_col=0, parse_dates=True
-    )["community"][start:end]
-    grid_price = pd.read_csv(
-        "./example_data/prices.csv", index_col=0, parse_dates=True
-    )["grid"][start:end]
-    solar_gen = pd.read_csv("./example_data/solar.csv", index_col=0, parse_dates=True)[
-        "solar" + "_" + id
-    ][start:end]
+    demand = pd.read_csv(DATA_DIR / "demand.csv", index_col=0, parse_dates=True)
+    prices = pd.read_csv(DATA_DIR / "prices.csv", index_col=0, parse_dates=True)
+    solar = pd.read_csv(DATA_DIR / "solar.csv", index_col=0, parse_dates=True)
+
+    demand_forecast = demand["demand" + "_" + id][start:end]
+    wholesale_price = prices["wholesale"][start:end]
+    eeg_price = prices["eeg"][start:end]
+    community_price = prices["community"][start:end]
+    grid_price = prices["grid"][start:end]
+    solar_gen = solar["solar" + "_" + id][start:end]
 
     return {
         "demand": demand_forecast,
@@ -390,10 +389,10 @@ def init(world: World, n=1):
 
 
 if __name__ == "__main__":
-    # BRP_MARKET_RESULTS_URL and MARKET_RESULTS_PASSWORD, see example.env
-    load_dotenv()
-    # db_uri = "postgresql://assume:assume@localhost:5432/assume"
-    db_uri = "sqlite:///new-mas4te-assume.db"
+    # e.g. postgresql://assume:assume@localhost:5432/assume, see .example.env
+    db_uri = os.getenv(
+        "MAS4TE_DB_URI", f"sqlite:///{MAS4TE_DIR / 'new-mas4te-assume.db'}"
+    )
     world = World(database_uri=db_uri, log_level="ERROR")
     init(world)
     logging.getLogger("gurobipy").setLevel(logging.WARNING)  # suppress gurobipy logs

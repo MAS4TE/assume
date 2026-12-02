@@ -17,12 +17,11 @@ from dateutil import rrule as rr
 
 from assume.common.market_objects import MarketConfig, MarketProduct
 
-# the mas4te scripts import their siblings directly, like simulation.py
+# import the packages like simulation.py does, which runs as script from mas4te/
 MAS4TE_DIR = Path(__file__).parent.parent / "mas4te"
 sys.path.insert(0, str(MAS4TE_DIR))
-mqtt_agent_strategy = importlib.import_module("mqtt_agent_strategy")
-BatteryMarketStrategy = importlib.import_module("battery_market_strategy").BatteryMarketStrategy
-CommunityEOMStrategy = importlib.import_module("community_eom_strategy").CommunityEOMStrategy
+mqtt_agent_strategy = importlib.import_module("strategies.mqtt_agent_strategy")
+from strategies import BatteryMarketStrategy, CommunityEOMStrategy  # noqa: E402
 
 START = datetime(2023, 5, 8, 13)
 END = datetime(2023, 5, 22, 13)
@@ -193,8 +192,9 @@ def test_battery_market_clears_per_location_and_exclusive(mqtt_clients, monkeypa
              "location": "heerlen"}])
     )
 
-    battery_market_clearing = importlib.import_module("battery_market_clearing")
-    clearing = battery_market_clearing.BatteryClearing(battery_market)
+    from clearing import BatteryClearing
+
+    clearing = BatteryClearing(battery_market)
     accepted, rejected, meta, _ = clearing.clear(orderbook, BATTERY_PRODUCTS)
 
     awarded = {o["bid_id"]: o["accepted_volume"] for o in accepted + rejected}

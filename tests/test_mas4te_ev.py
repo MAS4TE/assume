@@ -32,13 +32,11 @@ requires_buc_ev = pytest.mark.skipif(
     reason="installed battery_utility_calculator has no ElectricVehicle",
 )
 
-# the mas4te scripts import their siblings directly, like simulation.py
+# import the packages like simulation.py does, which runs as script from mas4te/
 MAS4TE_DIR = Path(__file__).parent.parent / "mas4te"
 sys.path.insert(0, str(MAS4TE_DIR))
-strategy_module = importlib.import_module("mqtt_agent_strategy")
-BatteryMarketStrategy = importlib.import_module(
-    "battery_market_strategy"
-).BatteryMarketStrategy
+strategy_module = importlib.import_module("strategies.mqtt_agent_strategy")
+from strategies import BatteryMarketStrategy  # noqa: E402
 START = datetime(2023, 5, 8, 13)
 END = datetime(2023, 5, 22, 13)
 
@@ -304,6 +302,10 @@ def simulation(monkeypatch):
     return importlib.import_module("simulation")
 
 
+@pytest.mark.skipif(
+    not (MAS4TE_DIR / "example_data" / "ev.csv").exists(),
+    reason="mas4te/example_data/ev.csv is not versioned, see mas4te/README.md",
+)
 def test_read_ev_profile_placeholder(simulation):
     index = _index()
     profiles = {
