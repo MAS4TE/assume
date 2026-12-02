@@ -71,6 +71,8 @@ The simulation waits for the bids of every unit's AI agent, so the agents of the
 
 What is simulated (period, number of buyers and sellers, storage parameters, whether the
 community market is on) is set in `simulation.py` itself (`init`, `ENABLE_COMMUNITY_EOM`).
+The simulation runs in 15-minute steps, the length of the community market's products;
+the results of a unit (`unit_dispatch`) have one row per step.
 
 ## Configuration
 
@@ -108,10 +110,11 @@ market and `mas4te/community_eom` for the community market, `<id>` the unit ID:
 Bids on the battery market: `bid_id`, `price`, `quantity` (positive, the sign comes from
 the role of the unit), `blockchain_address`, optionally `location` and `exclusive_id`.
 The `price` is the rent per kWh for the whole product (one week), paid once; the units'
-`storage_cashflow` spreads it evenly over the product's hours.
+`storage_cashflow` spreads it evenly over the product's time steps.
 Bids on the community market additionally name their period with `start_time` and the
-direction with `side` (`buy`/`sell`) or a signed `volume`. Details are in the docstrings
-of the strategies.
+direction with `side` (`buy`/`sell`) or a signed `volume`; the price is per kWh, the
+volume in kW, so a 15-minute block costs `price * volume / 4` (`energy_cashflow`). Details
+are in the docstrings of the strategies.
 
 ### BRP
 

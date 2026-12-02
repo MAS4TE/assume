@@ -2,6 +2,8 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+from datetime import timedelta
+
 from battery_utility_calculator import Storage
 
 from assume.common.base import BaseUnit
@@ -45,16 +47,17 @@ class MAS4TEUnit(BaseUnit):
         """
         Calculates the cashflow of the accepted orders.
 
-        On the battery market the price is the rent per kWh for the whole product
-        duration, so ``price * volume`` is paid once per product. It is spread evenly
-        over the product's time steps, so the sum over the product is the payment.
-        (``BaseUnit`` treats the price as a per time step price and books
-        ``price * volume * number of steps`` in every time step.)
-        Other products are calculated by ``BaseUnit``.
-        """
-        if product_type != STORAGE_PRODUCT:
-            return super().calculate_cashflow(product_type, orderbook)
+        The payment of an order is spread evenly over the product's time steps, so
+        the sum over the product is the payment:
 
+        - battery market (``STORAGE_PRODUCT``): the price is the rent per kWh for the
+          whole product duration, so ``price * volume`` is paid once per product.
+        - energy markets: the price is per kWh and the volume in kW, so
+          ``price * volume * duration in hours`` is paid.
+
+        (``BaseUnit`` books ``price * volume * number of steps`` in every time step,
+        which is only right for an energy product of one hour on an hourly index.)
+        """
         for order in orderbook:
             start = order["start_time"]
             end_excl = order["end_time"] - self.index.freq
@@ -62,6 +65,8 @@ class MAS4TEUnit(BaseUnit):
             payment = float(
                 order.get("accepted_price", 0) * order.get("accepted_volume", 0)
             )
+            if product_type != STORAGE_PRODUCT:
+                payment *= (order["end_time"] - start) / timedelta(hours=1)
             steps = (order["end_time"] - start) / self.index.freq
             self.outputs[f"{product_type}_cashflow"].loc[start:end_excl] += (
                 payment / steps

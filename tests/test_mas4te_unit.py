@@ -5,6 +5,7 @@
 import sys
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from battery_utility_calculator import Storage
@@ -21,14 +22,15 @@ WEEK_START = datetime(2023, 1, 1, 12)
 WEEK_END = WEEK_START + timedelta(days=7)
 
 
-def _unit():
+def _unit(freq="15min"):
+    # 15 minutes like in simulation.py
     return MAS4TEUnit(
         id="B_01",
         unit_operator="op",
         technology="demand",
         bidding_strategies={},
         forecaster=NaiveForecast(
-            index=FastIndex(START, START + timedelta(days=9), freq="h"), demand=0
+            index=FastIndex(START, START + timedelta(days=9), freq=freq), demand=0
         ),
         baseline_storage=Storage(id=0, c_rate=1, volume=0),
     )
@@ -74,8 +76,8 @@ def test_storage_rent_is_paid_once_per_product():
 
     assert _cashflow(buyer, STORAGE_PRODUCT).sum() == pytest.approx(-0.5)
     assert _cashflow(seller, STORAGE_PRODUCT).sum() == pytest.approx(0.5)
-    # spread evenly over the 168 hours of the product, nothing outside of it
-    assert _cashflow(seller, STORAGE_PRODUCT) == pytest.approx([0.5 / 168] * 168)
+    # spread evenly over the 672 quarter hours of the product, nothing outside of it
+    assert _cashflow(seller, STORAGE_PRODUCT) == pytest.approx([0.5 / 672] * 672)
     assert seller.outputs[f"{STORAGE_PRODUCT}_cashflow"].data.sum() == pytest.approx(
         0.5
     )
@@ -87,10 +89,41 @@ def test_storage_rent_of_several_trades_adds_up():
     assert _cashflow(seller, STORAGE_PRODUCT).sum() == pytest.approx(0.5 + 0.6)
 
 
-def test_energy_cashflow_is_left_to_assume():
+def test_storage_rent_does_not_depend_on_the_index():
+    hourly, quarter_hourly = _unit("h"), _unit("15min")
+    for unit in (hourly, quarter_hourly):
+        unit.calculate_cashflow(STORAGE_PRODUCT, [_order(5, 0.1)])
+    assert _cashflow(hourly, STORAGE_PRODUCT).sum() == pytest.approx(0.5)
+    assert _cashflow(quarter_hourly, STORAGE_PRODUCT).sum() == pytest.approx(0.5)
+
+
+def test_energy_of_a_quarter_hour():
     unit = _unit()
+    start = datetime(2023, 1, 2, 10, 15)
+    end = start + timedelta(minutes=15)
+    # buys 2 kW for 15 minutes at 0.3 per kWh: 0.5 kWh, 0.15 to pay
+    unit.calculate_cashflow("energy", [_order(-2, 0.3, start, end)])
+    assert _cashflow(unit, "energy", start, end).sum() == pytest.approx(-0.15)
+    assert unit.outputs["energy_cashflow"].data.sum() == pytest.approx(-0.15)
+
+
+@pytest.mark.parametrize("freq", ["h", "15min"])
+def test_energy_of_an_hour(freq):
+    unit = _unit(freq)
     start = datetime(2023, 1, 2, 10)
     end = start + timedelta(hours=1)
-    unit.calculate_cashflow("energy", [_order(-2, 0.3, start, end)])
-    # one hour, so the same as BaseUnit: price * volume
-    assert _cashflow(unit, "energy", start, end).sum() == pytest.approx(-0.6)
+    # sells 2 kW for one hour at 0.3 per kWh, whatever the index
+    unit.calculate_cashflow("energy", [_order(2, 0.3, start, end)])
+    assert _cashflow(unit, "energy", start, end).sum() == pytest.approx(0.6)
+
+
+def test_community_market_result_reaches_power():
+    unit = _unit()
+    start = datetime(2023, 1, 2, 10, 15)
+    end = start + timedelta(minutes=15)
+    unit.set_dispatch_plan(
+        SimpleNamespace(product_type="energy"), [_order(-2, 0.3, start, end)]
+    )
+    # power of the unit (unit_dispatch) is read from outputs["energy"]
+    power = unit.execute_current_dispatch(datetime(2023, 1, 2, 10), end)
+    assert list(power) == [0, -2, 0]

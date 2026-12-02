@@ -50,7 +50,9 @@ def init(world: World, n=1):
     end = datetime(2023, 7, 5, hour=13)
 
     # create index
-    index = FastIndex(start, end, freq="h")
+    # 15 minutes: the products of the community market are 15-minute blocks, an
+    # hourly index would drop their results (they lie between the index steps)
+    index = FastIndex(start, end, freq="15min")
 
     # set simulation ID
     simulation_id = "mas4te_simulation_test"
