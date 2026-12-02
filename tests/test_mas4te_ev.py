@@ -20,7 +20,6 @@ from dateutil import rrule as rr
 from assume.common.fast_pandas import FastIndex
 from assume.common.forecasts import NaiveForecast
 from assume.common.market_objects import MarketConfig, MarketProduct
-from assume.units.mas4te import MAS4TEUnit, electric_vehicle_params
 
 try:
     from battery_utility_calculator import ElectricVehicle
@@ -37,6 +36,8 @@ MAS4TE_DIR = Path(__file__).parent.parent / "mas4te"
 sys.path.insert(0, str(MAS4TE_DIR))
 strategy_module = importlib.import_module("strategies.mqtt_agent_strategy")
 from strategies import BatteryMarketStrategy  # noqa: E402
+from units import MAS4TEUnit, electric_vehicle_params  # noqa: E402
+
 START = datetime(2023, 5, 8, 13)
 END = datetime(2023, 5, 22, 13)
 

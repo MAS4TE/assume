@@ -23,12 +23,16 @@ mas4te/
     community_eom_strategy.py   #   CommunityEOM (energy in 15-minute blocks)
   clearing/            # market clearing
     battery_market_clearing.py  #   BatteryClearing: optimisation, matching, BRP report
+  units/               # unit types
+    mas4te_unit.py              #   MAS4TEUnit: household / storage provider with BUC storage and EV
   example_data/        # input time series, NOT in git (see "Input data")
   .example.env         # template for .env
 ```
 
-The MAS4TE unit itself (`MAS4TEUnit`) is part of the ASSUME package:
-`assume/units/mas4te.py`. Tests: `tests/test_mas4te_*.py` in the repository root.
+Unit type, strategies and clearing are not part of the ASSUME package; `simulation.py`
+registers them with the `World` (`unit_type="mas4te"`, `battery_market_strategy`,
+`community_eom_strategy`, `battery_clearing`). Tests: `tests/test_mas4te_*.py` in the
+repository root.
 
 ## Setup
 

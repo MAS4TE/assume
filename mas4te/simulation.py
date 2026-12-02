@@ -14,6 +14,7 @@ from clearing import BatteryClearing
 from dateutil import rrule as rr
 from dotenv import load_dotenv
 from strategies import BatteryMarketStrategy, CommunityEOMStrategy
+from units import MAS4TEUnit
 
 try:  # ElectricVehicle is only available in newer BUC versions
     from battery_utility_calculator import ElectricVehicle
@@ -186,7 +187,8 @@ def init(world: World, n=1):
     # set simulation ID
     simulation_id = "mas4te_simulation_test"
 
-    # add possible bidding strategies
+    # register the MAS4TE unit and bidding strategies
+    world.unit_types["mas4te"] = MAS4TEUnit
     world.bidding_strategies["battery_market_strategy"] = BatteryMarketStrategy
     world.bidding_strategies["community_eom_strategy"] = CommunityEOMStrategy
 

@@ -11,7 +11,7 @@ import paho.mqtt.client as mqtt
 
 from assume.common.base import BaseStrategy, BaseUnit
 from assume.common.market_objects import MarketConfig, Orderbook
-from assume.units.mas4te import electric_vehicle_params
+from units import electric_vehicle_params
 
 
 def mqtt_settings() -> dict:
@@ -89,7 +89,7 @@ class MQTTAgentStrategy(BaseStrategy):
 
         Besides the market configuration and the open products it contains the
         optional field ``electric_vehicle`` with the static EV parameters of the
-        unit (see ``assume.units.mas4te.electric_vehicle_params``) or None if
+        unit (see ``units.mas4te_unit.electric_vehicle_params``) or None if
         the unit has no EV. Agents that do not know the field can ignore it.
         """
         market_config = market_config or self.market_config
