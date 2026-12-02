@@ -3,21 +3,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import json
-import logging
 
 from battery_utility_calculator import Storage
 
 from assume.common.base import BaseUnit
 from assume.common.forecasts import Forecaster
-from assume.common.market_objects import Order, Orderbook
+from assume.common.market_objects import Orderbook
 
 try:  # ElectricVehicle is only available in newer BUC versions
     from battery_utility_calculator import ElectricVehicle
 except ImportError:  # pragma: no cover - depends on installed BUC version
     ElectricVehicle = None
-
-logger = logging.getLogger(__name__)
-EPS = 1e-4
 
 # product_type of the battery market: storage rent, not energy (see MarketConfig in
 # simulation.py); its price is a payment for the whole product duration
@@ -78,10 +74,6 @@ class MAS4TEUnit(BaseUnit):
         forecaster: Forecaster,
         baseline_storage: Storage,
         electric_vehicle: "ElectricVehicle | None" = None,
-        model_context: list[str] | None = None,
-        previous_bids: list[Order] | None = None,
-        previous_accepted_bids: list[Order] | None = None,
-        previous_clearing_prices: list[float] | None = None,
         location: tuple[float, float] = (0, 0),
         node: str = "node0",
         **kwargs,
@@ -101,10 +93,6 @@ class MAS4TEUnit(BaseUnit):
         # optional BUC ElectricVehicle of the household, modelled as flexible load
         # in the BUC (not as a seller of storage), None if the unit has no EV
         self.electric_vehicle = electric_vehicle
-        self.model_context = model_context
-        self.previous_bids = previous_bids
-        self.previous_accepted_bids = previous_accepted_bids
-        self.previous_clearing_prices = previous_clearing_prices
 
     def calculate_cashflow(self, product_type: str, orderbook: Orderbook):
         """
@@ -152,17 +140,13 @@ class MAS4TEUnit(BaseUnit):
                 "storage_c_rate": float(storage.c_rate),
                 "storage_charge_efficiency": float(storage.charge_efficiency),
                 "storage_discharge_efficiency": float(storage.discharge_efficiency),
-                # JSON string (like str() for the storage) so it can be written
-                # to the units_meta table, None if the unit has no EV
+                # JSON string so it can be written to the mas4te_meta table,
+                # None if the unit has no EV
                 "electric_vehicle": (
                     json.dumps(electric_vehicle_params(self.electric_vehicle))
                     if self.electric_vehicle is not None
                     else None
                 ),
-                "model_context": self.model_context,
-                "previous_bids": self.previous_bids,
-                "previous_accepted_bids": self.previous_accepted_bids,
-                "previous_clearing_prices": self.previous_clearing_prices,
             }
         )
 
