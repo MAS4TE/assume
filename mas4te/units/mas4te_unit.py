@@ -4,16 +4,12 @@
 
 import json
 
-from battery_utility_calculator import Storage
+from battery_utility_calculator import ElectricVehicle, Storage
 
 from assume.common.base import BaseUnit
 from assume.common.forecasts import Forecaster
 from assume.common.market_objects import Orderbook
 
-try:  # ElectricVehicle is only available in newer BUC versions
-    from battery_utility_calculator import ElectricVehicle
-except ImportError:  # pragma: no cover - depends on installed BUC version
-    ElectricVehicle = None
 
 # product_type of the battery market: storage rent, not energy (see MarketConfig in
 # simulation.py); its price is a payment for the whole product duration
@@ -73,7 +69,7 @@ class MAS4TEUnit(BaseUnit):
         bidding_strategies: dict,
         forecaster: Forecaster,
         baseline_storage: Storage,
-        electric_vehicle: "ElectricVehicle | None" = None,
+        electric_vehicle: ElectricVehicle | None = None,
         location: tuple[float, float] = (0, 0),
         node: str = "node0",
         **kwargs,

@@ -9,17 +9,13 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
-from battery_utility_calculator import Storage
+from battery_utility_calculator import ElectricVehicle, Storage
 from clearing import BatteryClearing
 from dateutil import rrule as rr
 from dotenv import load_dotenv
 from strategies import BatteryMarketStrategy, CommunityEOMStrategy
 from units import STORAGE_PRODUCT, MAS4TEUnit
 
-try:  # ElectricVehicle is only available in newer BUC versions
-    from battery_utility_calculator import ElectricVehicle
-except ImportError:
-    ElectricVehicle = None
 
 from assume import World
 from assume.common.fast_pandas import FastIndex
@@ -106,11 +102,6 @@ def create_electric_vehicle(id, ev_type: str, ev_profile: dict, **kwargs):
     Returns:
         ElectricVehicle: The vehicle, to be passed as ``electric_vehicle`` to the unit.
     """
-    if ElectricVehicle is None:
-        raise ImportError(
-            "battery_utility_calculator has no ElectricVehicle, "
-            "install a BUC version with EV support or set n_ev_households = 0"
-        )
     return ElectricVehicle(
         id=id,
         availability=ev_profile["ev_availability"],

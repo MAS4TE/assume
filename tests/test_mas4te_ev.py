@@ -14,22 +14,12 @@ from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
-from battery_utility_calculator import Storage
+from battery_utility_calculator import ElectricVehicle, Storage
 from dateutil import rrule as rr
 
 from assume.common.fast_pandas import FastIndex
 from assume.common.forecasts import NaiveForecast
 from assume.common.market_objects import MarketConfig, MarketProduct
-
-try:
-    from battery_utility_calculator import ElectricVehicle
-except ImportError:  # BUC without EV support
-    ElectricVehicle = None
-
-requires_buc_ev = pytest.mark.skipif(
-    ElectricVehicle is None,
-    reason="installed battery_utility_calculator has no ElectricVehicle",
-)
 
 # import the packages like simulation.py does, which runs as script from mas4te/
 MAS4TE_DIR = Path(__file__).parent.parent / "mas4te"
@@ -37,6 +27,11 @@ sys.path.insert(0, str(MAS4TE_DIR))
 strategy_module = importlib.import_module("strategies.mqtt_agent_strategy")
 from strategies import BatteryMarketStrategy  # noqa: E402
 from units import MAS4TEUnit, electric_vehicle_params  # noqa: E402
+
+requires_ev_data = pytest.mark.skipif(
+    not (MAS4TE_DIR / "example_data" / "ev.csv").exists(),
+    reason="mas4te/example_data/ev.csv is not versioned, see mas4te/README.md",
+)
 
 START = datetime(2023, 5, 8, 13)
 END = datetime(2023, 5, 22, 13)
@@ -200,7 +195,6 @@ def test_electric_vehicle_params():
     json.dumps(params)  # serialisable
 
 
-@requires_buc_ev
 def test_unit_with_buc_electric_vehicle():
     availability, driving = _ev_series(_index())
     ev = ElectricVehicle(
@@ -309,10 +303,7 @@ def simulation(monkeypatch):
     return importlib.import_module("simulation")
 
 
-@pytest.mark.skipif(
-    not (MAS4TE_DIR / "example_data" / "ev.csv").exists(),
-    reason="mas4te/example_data/ev.csv is not versioned, see mas4te/README.md",
-)
+@requires_ev_data
 def test_read_ev_profile_placeholder(simulation):
     index = _index()
     profiles = {
@@ -356,7 +347,7 @@ def test_read_ev_profile_single_vehicle_file(simulation, tmp_path):
     )
 
 
-@requires_buc_ev
+@requires_ev_data
 def test_create_electric_vehicle(simulation):
     profile = simulation.read_ev_profile(
         _index(), id="0", data_dir=str(MAS4TE_DIR / "example_data")
