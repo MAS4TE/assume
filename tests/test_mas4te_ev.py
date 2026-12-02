@@ -61,7 +61,7 @@ market_config = MarketConfig(
     opening_hours=rr.rrule(rr.WEEKLY, dtstart=START, until=END),
     opening_duration=timedelta(hours=1),
     market_mechanism="battery_clearing",
-    product_type="power",
+    product_type="storage",
     market_products=[
         MarketProduct(
             duration=timedelta(hours=24 * 7),

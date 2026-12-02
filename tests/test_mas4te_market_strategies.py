@@ -31,7 +31,7 @@ battery_market = MarketConfig(
     opening_hours=rr.rrule(rr.WEEKLY, dtstart=START, until=END),
     opening_duration=timedelta(hours=1),
     market_mechanism="battery_clearing",
-    product_type="power",
+    product_type="storage",
     market_products=[
         MarketProduct(
             duration=timedelta(hours=24 * 7), count=1, first_delivery=timedelta(hours=12)
@@ -48,7 +48,7 @@ community_eom = MarketConfig(
     opening_hours=rr.rrule(rr.HOURLY, dtstart=START, until=END),
     opening_duration=timedelta(hours=1),
     market_mechanism="pay_as_clear",
-    product_type="power",
+    product_type="energy",
     market_products=[
         MarketProduct(
             duration=timedelta(minutes=15), count=4, first_delivery=timedelta(minutes=15)

@@ -216,7 +216,8 @@ def init(world: World, n=1):
         ),
         opening_duration=timedelta(hours=1),
         market_mechanism="battery_clearing",
-        product_type="power",
+        # storage rent, not energy: kept out of the units' power (outputs["energy"])
+        product_type="storage",
         market_products=[
             MarketProduct(
                 duration=timedelta(
@@ -240,7 +241,8 @@ def init(world: World, n=1):
         ),
         opening_duration=timedelta(hours=1),
         market_mechanism="pay_as_clear",
-        product_type="power",
+        # ASSUME writes the "energy" market result to the units' power column
+        product_type="energy",
         market_products=[
             MarketProduct(
                 duration=timedelta(
