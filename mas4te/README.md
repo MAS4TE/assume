@@ -24,8 +24,7 @@ mas4te/
   clearing/            # market clearing
     battery_market_clearing.py  #   BatteryClearing: optimisation, matching, BRP report
   units/               # unit types
-    mas4te_unit.py              #   MAS4TEUnit: household / storage provider with BUC storage and EV
-  example_data/        # input time series, NOT in git (see "Input data")
+    mas4te_unit.py              #   MAS4TEUnit: household / storage provider with BUC storage
   .example.env         # template for .env
 ```
 
@@ -58,9 +57,7 @@ Then:
 
 1. Copy `.example.env` to `.env` (next to `simulation.py`) and fill it in, see
    [Configuration](#configuration).
-2. Put the input data into `example_data/` or point `MAS4TE_DATA_DIR` at it, see
-   [Input data](#input-data).
-3. Start an MQTT broker (e.g. Mosquitto) that ASSUME and the AI agents both reach.
+2. Start an MQTT broker (e.g. Mosquitto) that ASSUME and the AI agents both reach.
 
 ## Run
 
@@ -88,29 +85,12 @@ take precedence. Empty values fall back to the default.
 | `MQTT_TLS` | `false` | `true` connects via TLS (usually with port `8883`) |
 | `BRP_MARKET_RESULTS_URL` | – | `POST /market_results` of the BRP; empty = nothing is sent |
 | `MARKET_RESULTS_PASSWORD` | – | Password of the user `assume` at the BRP (not the agents' password) |
-| `MAS4TE_DATA_DIR` | `mas4te/example_data` | Folder with the input data |
 | `MAS4TE_DB_URI` | `sqlite:///<mas4te>/new-mas4te-assume.db` | Database for the results, e.g. `postgresql://assume:assume@localhost:5432/assume` |
 
 ## Input data
 
-The input time series are not versioned. Get them from the project's shared storage and
-put them into `example_data/` (its content is git-ignored) or anywhere else and set
-`MAS4TE_DATA_DIR`.
-
-All files are CSV with the timestamp as first column (index). They have to cover the
-simulated period in hourly resolution; the values are handed to the units' forecasters
-as they are.
-
-| File | Columns | Used for |
-| ---- | ------- | -------- |
-| `demand.csv` | `demand_<id>` | Household load without EV charging, one column per profile |
-| `solar.csv` | `solar_<id>` | PV generation, one column per profile |
-| `prices.csv` | `wholesale`, `eeg`, `community`, `grid` | Price forecasts of all units |
-| `ev.csv` | `ev_availability_<id>`, `ev_driving_consumption_kw_<id>` | Only for households with EV (`n_ev_households > 0`) |
-
-`<id>` is the profile ID the unit is created with in `init`: by default the index of the
-unit (`demand_0`, `demand_1`, …, without leading zeros); with `randomize=True` a random
-ID that exists in both `demand.csv` and `solar.csv`. A missing file stops the simulation with a `FileNotFoundError` naming its path.
+ASSUME needs no input data: the bids come from the AI agents, which bring their own
+data (load, PV, prices, EV). ASSUME only provides the markets.
 
 ## Interfaces
 
@@ -121,7 +101,7 @@ market and `mas4te/community_eom` for the community market, `<id>` the unit ID:
 
 | Topic | Direction | Content |
 | ----- | --------- | ------- |
-| `<prefix>/market/status_agent<id>` | ASSUME → agent | `market_open`: market config, open products, EV parameters of the unit |
+| `<prefix>/market/status_agent<id>` | ASSUME → agent | `market_open`: market config and open products |
 | `<prefix>/bids/agent<id>` | agent → ASSUME | Bids (one object or a list) |
 | `<prefix>/results/agent<id>` | ASSUME → agent | Receipt of the bids, after the clearing the market result incl. `matches` |
 
@@ -147,8 +127,7 @@ that is unreachable is logged and does not stop the simulation. The agents get t
 From the repository root:
 
 ```bash
-pytest tests/test_mas4te_unit.py tests/test_mas4te_battery_clearing.py tests/test_mas4te_market_strategies.py tests/test_mas4te_ev.py
+pytest tests/test_mas4te_unit.py tests/test_mas4te_battery_clearing.py tests/test_mas4te_market_strategies.py
 ```
 
-They need neither a broker, nor the BRP, nor the input data (tests that read
-`example_data/` are skipped without it).
+They need neither a broker nor the BRP.

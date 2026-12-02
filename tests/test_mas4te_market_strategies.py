@@ -34,7 +34,9 @@ battery_market = MarketConfig(
     product_type="storage",
     market_products=[
         MarketProduct(
-            duration=timedelta(hours=24 * 7), count=1, first_delivery=timedelta(hours=12)
+            duration=timedelta(hours=24 * 7),
+            count=1,
+            first_delivery=timedelta(hours=12),
         )
     ],
     additional_fields=["c_rate", "blockchain_address"],
@@ -51,7 +53,9 @@ community_eom = MarketConfig(
     product_type="energy",
     market_products=[
         MarketProduct(
-            duration=timedelta(minutes=15), count=4, first_delivery=timedelta(minutes=15)
+            duration=timedelta(minutes=15),
+            count=4,
+            first_delivery=timedelta(minutes=15),
         )
     ],
     additional_fields=["blockchain_address"],
@@ -61,7 +65,9 @@ community_eom = MarketConfig(
     price_unit="€/kWh",
 )
 
-BATTERY_PRODUCTS = [(START + timedelta(hours=12), START + timedelta(hours=12 + 24 * 7), None)]
+BATTERY_PRODUCTS = [
+    (START + timedelta(hours=12), START + timedelta(hours=12 + 24 * 7), None)
+]
 EOM_PRODUCTS = [
     (START + timedelta(minutes=15 * k), START + timedelta(minutes=15 * (k + 1)), None)
     for k in range(1, 5)
@@ -85,7 +91,7 @@ def mqtt_clients(monkeypatch):
 
 
 def _unit():
-    return SimpleNamespace(id="P_01", addr="addr", node="node0", electric_vehicle=None)
+    return SimpleNamespace(id="P_01", addr="addr", node="node0")
 
 
 def _agent_answers(strategy, answer):
@@ -99,7 +105,9 @@ def _agent_answers(strategy, answer):
             strategy.on_message(
                 strategy.client,
                 None,
-                SimpleNamespace(topic=strategy.TOPIC_BIDS, payload=json.dumps(reply).encode()),
+                SimpleNamespace(
+                    topic=strategy.TOPIC_BIDS, payload=json.dumps(reply).encode()
+                ),
             )
         return MagicMock()
 
@@ -108,7 +116,9 @@ def _agent_answers(strategy, answer):
 
 
 def test_markets_have_their_own_topics_and_clients(mqtt_clients):
-    battery = BatteryMarketStrategy(unit_id="P_01", role="buy", market_config=battery_market)
+    battery = BatteryMarketStrategy(
+        unit_id="P_01", role="buy", market_config=battery_market
+    )
     eom = CommunityEOMStrategy(unit_id="P_01", role="buy", market_config=battery_market)
 
     # the battery market keeps the topics the agents already use
@@ -120,8 +130,42 @@ def test_markets_have_their_own_topics_and_clients(mqtt_clients):
     assert len(mqtt_clients) == 2 and battery.client is not eom.client
 
 
+def test_battery_market_open(mqtt_clients):
+    strategy = BatteryMarketStrategy(
+        unit_id="P_01", role="buy", market_config=battery_market
+    )
+    msg = strategy.build_market_open_msg(_unit(), BATTERY_PRODUCTS)
+    assert set(msg) == {
+        "status",
+        "market_id",
+        "product_type",
+        "maximum_bid_volume",
+        "maximum_bid_price",
+        "minimum_bid_price",
+        "volume_unit",
+        "price_unit",
+        "additional_fields",
+        "market_products",
+        "products",
+    }
+    assert msg["status"] == "market_open"
+    assert msg["market_id"] == "BatteryMarket"
+    assert msg["product_type"] == "storage"
+    assert msg["products"] == [
+        {
+            "start_time": BATTERY_PRODUCTS[0][0].isoformat(),
+            "end_time": BATTERY_PRODUCTS[0][1].isoformat(),
+            "only_hours": None,
+        }
+    ]
+    assert msg["market_products"][0]["duration_seconds"] == 7 * 24 * 3600
+    assert json.loads(json.dumps(msg)) == msg  # sent as JSON
+
+
 def test_battery_market_bids(mqtt_clients):
-    strategy = BatteryMarketStrategy(unit_id="P_01", role="buy", market_config=battery_market)
+    strategy = BatteryMarketStrategy(
+        unit_id="P_01", role="buy", market_config=battery_market
+    )
     _agent_answers(
         strategy,
         lambda msg: [
@@ -130,7 +174,9 @@ def test_battery_market_bids(mqtt_clients):
             {"bid_id": 3, "quantity": 1, "price": 0.2},  # no address, skipped
         ],
     )
-    orders = strategy.calculate_bids(_unit(), BATTERY_PRODUCTS, market_config=battery_market)
+    orders = strategy.calculate_bids(
+        _unit(), BATTERY_PRODUCTS, market_config=battery_market
+    )
     assert [(o["bid_id"], o["volume"], o["c_rate"]) for o in orders] == [
         ("P_01_1", -4, 1),
         ("P_01_2", -2, 1),
@@ -139,9 +185,11 @@ def test_battery_market_bids(mqtt_clients):
 
 def _battery_orders(unit_id, role, bids):
     """Orders the battery market strategy makes from the bids of the agent of ``unit_id``."""
-    strategy = BatteryMarketStrategy(unit_id=unit_id, role=role, market_config=battery_market)
+    strategy = BatteryMarketStrategy(
+        unit_id=unit_id, role=role, market_config=battery_market
+    )
     _agent_answers(strategy, lambda msg: bids)
-    unit = SimpleNamespace(id=unit_id, addr="addr", node="node0", electric_vehicle=None)
+    unit = SimpleNamespace(id=unit_id, addr="addr", node="node0")
     return strategy.calculate_bids(unit, BATTERY_PRODUCTS, market_config=battery_market)
 
 
@@ -150,14 +198,32 @@ def test_battery_market_bids_keep_location_and_exclusive_id(mqtt_clients):
         "P_01",
         "buy",
         [
-            {"bid_id": 1, "quantity": 2, "price": 0.3, "blockchain_address": "0xab",
-             "location": "aachen", "exclusive_id": "excl_2.0"},
-            {"bid_id": 2, "quantity": 2, "price": 0.25, "blockchain_address": "0xab",
-             "location": "heerlen", "exclusive_id": "excl_2.0"},
+            {
+                "bid_id": 1,
+                "quantity": 2,
+                "price": 0.3,
+                "blockchain_address": "0xab",
+                "location": "aachen",
+                "exclusive_id": "excl_2.0",
+            },
+            {
+                "bid_id": 2,
+                "quantity": 2,
+                "price": 0.25,
+                "blockchain_address": "0xab",
+                "location": "heerlen",
+                "exclusive_id": "excl_2.0",
+            },
             # no location and no group (older agents, or NaN from the bidding curve)
             {"bid_id": 3, "quantity": 1, "price": 0.1, "blockchain_address": "0xab"},
-            {"bid_id": 4, "quantity": 1, "price": 0.1, "blockchain_address": "0xab",
-             "location": "aachen", "exclusive_id": float("nan")},
+            {
+                "bid_id": 4,
+                "quantity": 1,
+                "price": 0.1,
+                "blockchain_address": "0xab",
+                "location": "aachen",
+                "exclusive_id": float("nan"),
+            },
         ],
     )
     assert [(o["location"], o["exclusive_id"]) for o in orders] == [
@@ -175,21 +241,53 @@ def test_battery_market_clears_per_location_and_exclusive(mqtt_clients, monkeypa
 
     def buyer_bids(address):
         return [
-            {"bid_id": 1, "quantity": 2, "price": 0.3, "blockchain_address": address,
-             "location": "aachen", "exclusive_id": "excl_2.0"},
-            {"bid_id": 2, "quantity": 2, "price": 0.25, "blockchain_address": address,
-             "location": "heerlen", "exclusive_id": "excl_2.0"},
+            {
+                "bid_id": 1,
+                "quantity": 2,
+                "price": 0.3,
+                "blockchain_address": address,
+                "location": "aachen",
+                "exclusive_id": "excl_2.0",
+            },
+            {
+                "bid_id": 2,
+                "quantity": 2,
+                "price": 0.25,
+                "blockchain_address": address,
+                "location": "heerlen",
+                "exclusive_id": "excl_2.0",
+            },
         ]
 
     orderbook = (
         _battery_orders("B_01", "buy", buyer_bids("0xb1"))
         + _battery_orders("B_02", "buy", buyer_bids("0xb2"))
-        + _battery_orders("S_01", "sell", [
-            {"bid_id": 1, "quantity": 2, "price": 0.1, "blockchain_address": "0xs1",
-             "location": "aachen"}])
-        + _battery_orders("S_02", "sell", [
-            {"bid_id": 1, "quantity": 2, "price": 0.1, "blockchain_address": "0xs2",
-             "location": "heerlen"}])
+        + _battery_orders(
+            "S_01",
+            "sell",
+            [
+                {
+                    "bid_id": 1,
+                    "quantity": 2,
+                    "price": 0.1,
+                    "blockchain_address": "0xs1",
+                    "location": "aachen",
+                }
+            ],
+        )
+        + _battery_orders(
+            "S_02",
+            "sell",
+            [
+                {
+                    "bid_id": 1,
+                    "quantity": 2,
+                    "price": 0.1,
+                    "blockchain_address": "0xs2",
+                    "location": "heerlen",
+                }
+            ],
+        )
     )
 
     from clearing import BatteryClearing
@@ -214,11 +312,15 @@ def test_battery_market_clears_per_location_and_exclusive(mqtt_clients, monkeypa
 
 def test_eom_market_open_uses_the_eom_config(mqtt_clients):
     # the bidding params of a unit carry the battery market; the auction passes its own config
-    strategy = CommunityEOMStrategy(unit_id="P_01", role="buy", market_config=battery_market)
+    strategy = CommunityEOMStrategy(
+        unit_id="P_01", role="buy", market_config=battery_market
+    )
     published = _agent_answers(strategy, lambda msg: [])
     strategy.calculate_bids(_unit(), EOM_PRODUCTS, market_config=community_eom)
 
-    market_open = [json.loads(p) for t, p in published if t == strategy.TOPIC_MARKET_STATUS][0]
+    market_open = [
+        json.loads(p) for t, p in published if t == strategy.TOPIC_MARKET_STATUS
+    ][0]
     assert market_open["market_id"] == "CommunityEOM"
     assert market_open["price_unit"] == "€/kWh"
     assert len(market_open["products"]) == 4
@@ -226,22 +328,45 @@ def test_eom_market_open_uses_the_eom_config(mqtt_clients):
 
 
 def test_eom_bids_per_period_and_direction(mqtt_clients):
-    strategy = CommunityEOMStrategy(unit_id="P_01", role="buy", market_config=battery_market)
+    strategy = CommunityEOMStrategy(
+        unit_id="P_01", role="buy", market_config=battery_market
+    )
 
     def answer(msg):
         first, second, third = (p["start_time"] for p in msg["products"][:3])
         return [
             # PV surplus sold, deficit bought, in different quarter hours
-            {"bid_id": 1, "start_time": first, "side": "sell", "quantity": 1.5,
-             "price": 0.08, "blockchain_address": "0xab"},
-            {"bid_id": 2, "start_time": second, "volume": -0.7, "price": 0.3,
-             "blockchain_address": "0xab"},
+            {
+                "bid_id": 1,
+                "start_time": first,
+                "side": "sell",
+                "quantity": 1.5,
+                "price": 0.08,
+                "blockchain_address": "0xab",
+            },
+            {
+                "bid_id": 2,
+                "start_time": second,
+                "volume": -0.7,
+                "price": 0.3,
+                "blockchain_address": "0xab",
+            },
             # no side and no volume: the role (buy) sets the sign
-            {"bid_id": 3, "start_time": third, "quantity": 0.2, "price": 0.3,
-             "blockchain_address": "0xab"},
+            {
+                "bid_id": 3,
+                "start_time": third,
+                "quantity": 0.2,
+                "price": 0.3,
+                "blockchain_address": "0xab",
+            },
             # skipped: period not open, no address
-            {"bid_id": 4, "start_time": "2030-01-01T00:00:00", "quantity": 1,
-             "price": 0.1, "blockchain_address": "0xab"},
+            {
+                "bid_id": 4,
+                "start_time": "2030-01-01T00:00:00",
+                "quantity": 1,
+                "price": 0.1,
+                "blockchain_address": "0xab",
+            },
             {"bid_id": 5, "start_time": first, "quantity": 1, "price": 0.1},
         ]
 
@@ -258,7 +383,9 @@ def test_eom_bids_per_period_and_direction(mqtt_clients):
 
 
 def test_market_result_on_the_market_topic(mqtt_clients):
-    strategy = CommunityEOMStrategy(unit_id="P_01", role="buy", market_config=battery_market)
+    strategy = CommunityEOMStrategy(
+        unit_id="P_01", role="buy", market_config=battery_market
+    )
     strategy.market_open_sent = True
     strategy.calculate_reward(_unit(), community_eom, [])
     topic, payload = strategy.client.publish.call_args[0][:2]

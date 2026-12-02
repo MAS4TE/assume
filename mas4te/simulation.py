@@ -4,18 +4,15 @@
 
 import logging
 import os
-import random
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import pandas as pd
-from battery_utility_calculator import ElectricVehicle, Storage
+from battery_utility_calculator import Storage
 from clearing import BatteryClearing
 from dateutil import rrule as rr
 from dotenv import load_dotenv
 from strategies import BatteryMarketStrategy, CommunityEOMStrategy
 from units import STORAGE_PRODUCT, MAS4TEUnit
-
 
 from assume import World
 from assume.common.fast_pandas import FastIndex
@@ -28,134 +25,14 @@ log = logging.getLogger(__name__)
 MAS4TE_DIR = Path(__file__).resolve().parent
 # settings of the simulation, see .example.env
 load_dotenv(MAS4TE_DIR / ".env")
-# input time series (see README.md), independent of the working directory
-DATA_DIR = Path(os.getenv("MAS4TE_DATA_DIR") or MAS4TE_DIR / "example_data")
 
 # community energy-only market (CommunityEOM) next to the battery market,
 # off by default; True adds the market and lets every household bid on it
 ENABLE_COMMUNITY_EOM = False
 
-# Static parameters per vehicle type (types follow synload-de: tesla, vw_eup, none).
-# capacity_kwh = usable battery capacity, max_charge_kw = AC charging power at the
-# home wallbox, max_discharge_kw > 0 would enable V2H (car -> home only).
-EV_TYPES = {
-    "tesla": {"capacity_kwh": 57.5, "max_charge_kw": 11.0, "max_discharge_kw": 0.0},
-    "vw_eup": {"capacity_kwh": 32.3, "max_charge_kw": 7.2, "max_discharge_kw": 0.0},
-}
-
-
-def read_ev_profile(index, id: str = "0", data_dir: str | Path | None = None):
-    """Reads the EV time series of profile ``id`` from ``ev.csv`` and aligns them to ``index``.
-
-    ``ev.csv`` has one pair of columns per profile: ``ev_availability_<id>``
-    (1 = at home and plugged in, 0 = away) and ``ev_driving_consumption_kw_<id>``
-    (kW drawn from the battery while driving). A file with the unsuffixed columns
-    ``ev_availability`` / ``ev_driving_consumption_kw`` (one vehicle per file, see
-    the EV data contract) is accepted as well.
-
-    If the file covers the whole ``index`` it is used as is, otherwise (e.g. the
-    one-week placeholder profile) it is repeated by weekday and time of day.
-
-    Args:
-        index (FastIndex | pd.DatetimeIndex): The index of the simulation.
-        id (str, optional): The profile ID. Defaults to "0".
-        data_dir (str | Path, optional): Folder containing ``ev.csv``, ``DATA_DIR`` by default.
-
-    Returns:
-        dict: ``ev_availability`` and ``ev_driving_consumption_kw`` as pd.Series on ``index``.
-    """
-    if hasattr(index, "as_datetimeindex"):
-        index = index.as_datetimeindex()
-
-    profiles = pd.read_csv(
-        Path(data_dir or DATA_DIR) / "ev.csv", index_col=0, parse_dates=True, comment="#"
-    )
-    result = {}
-    for name in ("ev_availability", "ev_driving_consumption_kw"):
-        column = f"{name}_{id}" if f"{name}_{id}" in profiles else name
-        profile = profiles[column]
-        if profile.index[0] <= index[0] and profile.index[-1] >= index[-1]:
-            series = profile.reindex(index)
-        else:
-            # repeat the profile week by weekday and time of day
-            week = profile.groupby(
-                [profile.index.day_of_week, profile.index.hour, profile.index.minute]
-            ).first()
-            keys = list(zip(index.day_of_week, index.hour, index.minute))
-            series = pd.Series(week.reindex(keys).to_numpy(), index=index)
-        if series.isna().any():
-            raise ValueError(f"EV profile {column} does not cover the simulation index")
-        result[name] = series.astype(float).rename(name)
-
-    return result
-
-
-def create_electric_vehicle(id, ev_type: str, ev_profile: dict, **kwargs):
-    """Creates the BUC ElectricVehicle of a household from its type and profile.
-
-    Args:
-        id: The ID of the vehicle.
-        ev_type (str): Key of ``EV_TYPES``.
-        ev_profile (dict): Output of ``read_ev_profile``.
-        **kwargs: Further ElectricVehicle parameters (e.g. ``min_departure_soc``).
-
-    Returns:
-        ElectricVehicle: The vehicle, to be passed as ``electric_vehicle`` to the unit.
-    """
-    return ElectricVehicle(
-        id=id,
-        availability=ev_profile["ev_availability"],
-        driving_consumption=ev_profile["ev_driving_consumption_kw"],
-        **EV_TYPES[ev_type],
-        **kwargs,
-    )
-
-
-def read_forecasts(start, end, id: str = "0", randomize: bool = False):
-    """Reads the forecasts for a specific time period and profile ID.
-
-    Args:
-        start (datetime): The start time of the forecast period.
-        end (datetime): The end time of the forecast period.
-        id (str, optional): The profile ID, i.e. the suffix of the columns
-            ``demand_<id>`` and ``solar_<id>``. Defaults to "0".
-        randomize (bool, optional): Pick a random profile present in both demand.csv
-            and solar.csv instead of ``id``. Defaults to False.
-
-    Returns:
-        dict: A dictionary containing the forecasts for the specified time period and unit ID.
-    """
-    demand = pd.read_csv(DATA_DIR / "demand.csv", index_col=0, parse_dates=True)
-    prices = pd.read_csv(DATA_DIR / "prices.csv", index_col=0, parse_dates=True)
-    solar = pd.read_csv(DATA_DIR / "solar.csv", index_col=0, parse_dates=True)
-
-    if randomize:
-        ids = sorted(
-            {c.removeprefix("demand_") for c in demand if c.startswith("demand_")}
-            & {c.removeprefix("solar_") for c in solar if c.startswith("solar_")}
-        )
-        id = random.choice(ids)
-    id = str(id)
-
-    demand_forecast = demand["demand" + "_" + id][start:end]
-    wholesale_price = prices["wholesale"][start:end]
-    eeg_price = prices["eeg"][start:end]
-    community_price = prices["community"][start:end]
-    grid_price = prices["grid"][start:end]
-    solar_gen = solar["solar" + "_" + id][start:end]
-
-    return {
-        "demand": demand_forecast,
-        "wholesale_price": wholesale_price,
-        "eeg_price": eeg_price,
-        "community_price": community_price,
-        "grid_price": grid_price,
-        "solar_gen": solar_gen,
-    }
-
 
 def init(world: World, n=1):
-    print('init world')
+    print("init world")
     # set start and end date
     # start = datetime(2023, 1, 1, hour=13)
     # end = datetime(2023, 1, 29, hour=13)
@@ -257,7 +134,9 @@ def init(world: World, n=1):
         markets[community_eom.market_id] = (community_eom, "community_eom_strategy")
 
     marketdesign = [market for market, _ in markets.values()]
-    bidding_strategies = {market_id: strategy for market_id, (_, strategy) in markets.items()}
+    bidding_strategies = {
+        market_id: strategy for market_id, (_, strategy) in markets.items()
+    }
 
     # create and add market operator
     mo_id = "market_operator"
@@ -272,37 +151,11 @@ def init(world: World, n=1):
     ##################################################
     n_demand_units = 2
     n_supply_units = 2
-    # the first n_ev_households demand units (households) own an EV, which is
-    # modelled as flexible load in the BUC (not sold on the storage market);
-    # profile and vehicle type cycle through EV_PROFILES / EV_TYPES_USED
-    n_ev_households = 1
-    EV_PROFILES = ["0", "1"]  # profile IDs in example_data/ev.csv
-    EV_TYPES_USED = ["vw_eup", "tesla"]
 
     # actually create and add the demand units
     for i in range(n_demand_units):
-        print('demand unit ', i)
-        # we need a demand, solar generation and price forecast to build bids
-        # so we have to read them in before providing them to the forecaster of the unit
-        # -----------------------------------------------------------------------------------
-        # you can provide an ID (0 to 29) here and the forecast for that ID will be read in
-        # or you can set "randomize" to True, to choose a random forecast
-        # note: the demand must be the household load WITHOUT EV charging,
-        # the EV charging is decided by the BUC (flexible load)
-        forecasts = read_forecasts(start, end, id=str(i), randomize=False)
-
+        print("demand unit ", i)
         id_buy = "0" + str(i + 1) if i < 9 else str(i + 1)
-
-        electric_vehicle = None
-        ev_forecasts = {}
-        if i < n_ev_households:
-            ev_forecasts = read_ev_profile(index, id=EV_PROFILES[i % len(EV_PROFILES)])
-            electric_vehicle = create_electric_vehicle(
-                id=f"EV_{id_buy}",
-                ev_type=EV_TYPES_USED[i % len(EV_TYPES_USED)],
-                ev_profile=ev_forecasts,
-                min_departure_soc=0.6,
-            )
         world.add_unit_operator(id=f"storage_demand_operator_{id_buy}")
         world.add_unit(
             id=f"B_{id_buy}",
@@ -313,7 +166,6 @@ def init(world: World, n=1):
                 "baseline_storage": Storage(
                     id=0, c_rate=1, volume=0, charge_efficiency=1
                 ),  # unit has no storage
-                "electric_vehicle": electric_vehicle,  # None = household without EV
                 "bidding_strategies": bidding_strategies,
                 "bidding_params": {
                     "role": "buy",
@@ -323,26 +175,14 @@ def init(world: World, n=1):
                 },
                 "technology": "demand",
             },
-            forecaster=NaiveForecast(
-                index=index,
-                demand=0,
-                energy_demand=forecasts["demand"],
-                wholesale_price=forecasts["wholesale_price"],
-                eeg_price=forecasts["eeg_price"],
-                community_price=forecasts["community_price"],
-                grid_price=forecasts["grid_price"],
-                solar_gen=forecasts["solar_gen"],
-                # ev_availability / ev_driving_consumption_kw, only for EV households
-                **ev_forecasts,
-            ),
+            # the bids come from the AI agents with their own data, the forecaster
+            # only gives the unit its time index
+            forecaster=NaiveForecast(index=index),
         )
 
     # actually create and add the supply units
     for i in range(n_supply_units):
-        print('supply unit ', i)
-        # same as above - set an ID or set randomize to True
-        forecasts = read_forecasts(start, end, id=str(i))
-
+        print("supply unit ", i)
         id_sell = "0" + str(i + 1) if i < 9 else str(i + 1)
         # id_sell = id_sell = str(i).zfill(3)
         world.add_unit_operator(f"storage_provider_operator_{id_sell}")
@@ -364,16 +204,7 @@ def init(world: World, n=1):
                 },
                 "technology": "battery_storage",
             },
-            forecaster=NaiveForecast(
-                index=index,
-                demand=0,
-                energy_demand=forecasts["demand"],
-                solar_gen=forecasts["solar_gen"],
-                wholesale_price=forecasts["wholesale_price"],
-                eeg_price=forecasts["eeg_price"],
-                community_price=forecasts["community_price"],
-                grid_price=forecasts["grid_price"],
-            ),
+            forecaster=NaiveForecast(index=index),
         )
 
 

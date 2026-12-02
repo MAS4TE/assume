@@ -153,7 +153,5 @@ examples/notebooks/outputs
 *.jar
 fameSetup.yaml
 
-# MAS4TE input data is not versioned, see mas4te/README.md
-mas4te/example_data/*
-!mas4te/example_data/.gitkeep
+# MAS4TE simulation results
 mas4te/*.db

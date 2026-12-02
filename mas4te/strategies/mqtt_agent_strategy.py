@@ -11,7 +11,6 @@ import paho.mqtt.client as mqtt
 
 from assume.common.base import BaseStrategy, BaseUnit
 from assume.common.market_objects import MarketConfig, Orderbook
-from units import electric_vehicle_params
 
 
 def mqtt_settings() -> dict:
@@ -55,7 +54,9 @@ class MQTTAgentStrategy(BaseStrategy):
         self.market_open_sent = False
 
         # MQTT topics
-        self.TOPIC_MARKET_STATUS = f"{self.TOPIC_PREFIX}/market/status_agent{str(self.unit_id)}"
+        self.TOPIC_MARKET_STATUS = (
+            f"{self.TOPIC_PREFIX}/market/status_agent{str(self.unit_id)}"
+        )
         self.TOPIC_BIDS = f"{self.TOPIC_PREFIX}/bids/agent{str(self.unit_id)}"
         self.TOPIC_RESULTS = f"{self.TOPIC_PREFIX}/results/agent{str(self.unit_id)}"
 
@@ -85,12 +86,8 @@ class MQTTAgentStrategy(BaseStrategy):
         self, unit, product_tuples: list[tuple], market_config=None
     ) -> dict:
         """
-        Build the ``market_open`` message for the AI agent of ``unit``.
-
-        Besides the market configuration and the open products it contains the
-        optional field ``electric_vehicle`` with the static EV parameters of the
-        unit (see ``units.mas4te_unit.electric_vehicle_params``) or None if
-        the unit has no EV. Agents that do not know the field can ignore it.
+        Build the ``market_open`` message for the AI agent of ``unit``: the market
+        configuration and the open products.
         """
         market_config = market_config or self.market_config
 
@@ -133,9 +130,6 @@ class MQTTAgentStrategy(BaseStrategy):
             "additional_fields": market_config.additional_fields,
             "market_products": market_products_payload,
             "products": products_payload,
-            "electric_vehicle": electric_vehicle_params(
-                getattr(unit, "electric_vehicle", None)
-            ),
         }
 
     def calculate_bids(
@@ -152,7 +146,9 @@ class MQTTAgentStrategy(BaseStrategy):
         self.latest_bids = None
 
         print(f"[DEBUG] {str(self.unit_id)}  calculate_bids called for {self.unit_id}")
-        print(f"[DEBUG] {str(self.unit_id)}  MQTT connected: {self.client.is_connected()}")
+        print(
+            f"[DEBUG] {str(self.unit_id)}  MQTT connected: {self.client.is_connected()}"
+        )
 
         # Send market open message on first call (when we have products)
         if not self.market_open_sent and market_config:
@@ -168,24 +164,32 @@ class MQTTAgentStrategy(BaseStrategy):
             )
             msg_info.wait_for_publish()
             self.market_open_sent = True
-            print(f" {str(self.unit_id)}  {datetime.now().isoformat()}, Market open message sent by {self.role} strategy")
+            print(
+                f" {str(self.unit_id)}  {datetime.now().isoformat()}, Market open message sent by {self.role} strategy"
+            )
             time.sleep(0.2)  # Give MQTT time to propagate
 
         max_run_time = 10 * 60
         start_time = time.time()
         while self.run_loop:
             if (time.time() - start_time) > max_run_time:
-                print(f"[DEBUG] {str(self.unit_id)} Timeout waiting for bids for {self.unit_id}")
+                print(
+                    f"[DEBUG] {str(self.unit_id)} Timeout waiting for bids for {self.unit_id}"
+                )
                 break
             time.sleep(0.1)
 
         if not self.latest_bids:
-            print(f"{str(self.unit_id)} No bids received for {self.unit_id}, returning empty orderbook")
+            print(
+                f"{str(self.unit_id)} No bids received for {self.unit_id}, returning empty orderbook"
+            )
             return []
 
         return self.make_orders(unit, self.latest_bids, product_tuples, market_config)
 
-    def make_orders(self, unit, bids: list, product_tuples: list[tuple], market_config) -> list:
+    def make_orders(
+        self, unit, bids: list, product_tuples: list[tuple], market_config
+    ) -> list:
         """Turn the bids of the agent into orders of the market."""
         raise NotImplementedError
 
@@ -206,7 +210,9 @@ class MQTTAgentStrategy(BaseStrategy):
         }
 
     def on_connect(self, client, userdata, flags, rc, properties=None):
-        print(f"{str(self.unit_id)} {self.role.capitalize()} strategy connected to MQTT broker, rc={rc}")
+        print(
+            f"{str(self.unit_id)} {self.role.capitalize()} strategy connected to MQTT broker, rc={rc}"
+        )
         client.subscribe([(self.TOPIC_BIDS, 0)])
 
     def on_message(self, client, userdata, msg):
