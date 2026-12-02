@@ -112,30 +112,32 @@ def match_counterparties(
 def send_market_results(
     url: str, market_id: str, product: tuple, accepted_orders: list[Order]
 ) -> None:
-    """Report the accepted orders to the BRP, so it knows who was awarded how
-    much and with whom.
+    """Report the trades of the clearing to the BRP, so it knows who may store
+    how much at whom.
 
-    The delivery period is always sent, also without accepted orders, so the BRP
-    can replace an earlier result for it (e.g. from a re-run of the simulation).
+    Each trade is sent once, taken from the matches of the buyer's order; the
+    c_rate is that of the buyer's order. The delivery period is always sent, also
+    without trades, so the BRP can replace an earlier result for it (e.g. from a
+    re-run of the simulation).
     """
+    trades = [
+        {
+            "trade_id": match["trade_id"],
+            "buyer_address": order[BLOCKCHAIN_ADDRESS_FIELD],
+            "seller_address": match[BLOCKCHAIN_ADDRESS_FIELD],
+            "volume_kwh": match["volume"],
+            "price": match["price"],
+            "c_rate": order["c_rate"],
+        }
+        for order in accepted_orders
+        if order["accepted_volume"] < 0
+        for match in json.loads(order[MATCHES_FIELD])
+    ]
     payload = {
         "market_id": market_id,
         "start_time": product[0].isoformat(),
         "end_time": product[1].isoformat(),
-        "orders": [
-            {
-                "bid_id": order["bid_id"],
-                "unit_id": order["unit_id"],
-                BLOCKCHAIN_ADDRESS_FIELD: order[BLOCKCHAIN_ADDRESS_FIELD],
-                "start_time": order["start_time"].isoformat(),
-                "end_time": order["end_time"].isoformat(),
-                "accepted_volume": order["accepted_volume"],
-                "accepted_price": order["accepted_price"],
-                "c_rate": order["c_rate"],
-                MATCHES_FIELD: json.loads(order[MATCHES_FIELD]),
-            }
-            for order in accepted_orders
-        ],
+        "trades": trades,
     }
 
     # a BRP that is down must not stop the simulation
@@ -149,8 +151,8 @@ def send_market_results(
         )
         response.raise_for_status()
         logger.info(
-            "Sent %d accepted orders of market '%s' to the BRP: %s",
-            len(accepted_orders),
+            "Sent %d trades of market '%s' to the BRP: %s",
+            len(trades),
             market_id,
             response.status_code,
         )

@@ -675,7 +675,7 @@ def test_clear_does_not_send_market_results_without_brp_url(monkeypatch):
     assert len(accepted_orders) == 2
 
 
-def test_clear_sends_accepted_orders_to_brp(monkeypatch):
+def test_clear_sends_trades_to_brp(monkeypatch):
     sent = []
 
     def fake_post(url, json, auth, timeout):
@@ -689,7 +689,7 @@ def test_clear_sends_accepted_orders_to_brp(monkeypatch):
     role.marketconfig.market_id = "BatteryMarket"
     product = (datetime(2026, 1, 1, 10, 0), datetime(2026, 1, 8, 10, 0), None)
 
-    role.clear(_brp_orderbook(), [product])
+    accepted_orders, _, _, _ = role.clear(_brp_orderbook(), [product])
 
     assert len(sent) == 1
     assert sent[0]["url"] == "http://brp/market_results"
@@ -698,24 +698,24 @@ def test_clear_sends_accepted_orders_to_brp(monkeypatch):
     assert payload["market_id"] == "BatteryMarket"
     assert payload["start_time"] == "2026-01-01T10:00:00"
     assert payload["end_time"] == "2026-01-08T10:00:00"
-    by_id = {o["bid_id"]: o for o in payload["orders"]}
-    assert set(by_id) == {"S_01_1", "B_01_1"}
-    assert by_id["S_01_1"]["start_time"] == "2026-01-01T10:00:00"
-    seller_matches = by_id["S_01_1"]["matches"]
-    trade_id = seller_matches[0]["trade_id"]
-    assert uuid.UUID(trade_id).version == 4
-    assert seller_matches == [
-        {
-            "trade_id": trade_id,
-            "bid_id": "B_01_1",
-            "blockchain_address": "0xB1",
-            "volume": 3,
-            "price": 10,
-        }
-    ]
-    assert [m["trade_id"] for m in by_id["B_01_1"]["matches"]] == [trade_id]
-    assert by_id["B_01_1"]["blockchain_address"] == "0xB1"
-    assert by_id["S_01_1"]["c_rate"] == 1
+    # one entry per trade, not one per side
+    assert len(payload["trades"]) == 1
+    trade = payload["trades"][0]
+    assert uuid.UUID(trade["trade_id"]).version == 4
+    assert trade == {
+        "trade_id": trade["trade_id"],
+        "buyer_address": "0xB1",
+        "seller_address": "0xS1",
+        "volume_kwh": 3,
+        "price": 10,
+        "c_rate": 1,
+    }
+    # same trade_id as in the matches the agents get
+    by_id = {o["bid_id"]: o for o in accepted_orders}
+    for bid_id in ("S_01_1", "B_01_1"):
+        assert [m["trade_id"] for m in json.loads(by_id[bid_id]["matches"])] == [
+            trade["trade_id"]
+        ]
 
 
 def test_clear_sends_delivery_period_to_brp_without_trades(monkeypatch):
@@ -743,7 +743,7 @@ def test_clear_sends_delivery_period_to_brp_without_trades(monkeypatch):
             "market_id": "BatteryMarket",
             "start_time": "2026-01-01T10:00:00",
             "end_time": "2026-01-08T10:00:00",
-            "orders": [],
+            "trades": [],
         }
     ]
 
