@@ -36,13 +36,23 @@ repository root.
 
 ## Setup
 
-From the repository root, with ASSUME and the battery utility calculator (BUC) installed
-in the environment:
+From the repository root:
 
 ```bash
 pip install -e .
-pip install battery_utility_calculator   # or an editable install of the BUC repo
 ```
+
+This also installs the battery utility calculator (BUC). It is not on PyPI, so
+`pyproject.toml` takes it from the default branch (`main`) of
+<https://github.com/MAS4TE/battery-utility-calculator>, which needs `git` on the machine.
+`pip install -e .` does not update it later on; to get the current `main`:
+
+```bash
+pip install --force-reinstall --no-deps "battery-utility-calculator @ git+https://github.com/MAS4TE/battery-utility-calculator"
+```
+
+To work on the BUC itself, install a local checkout over it:
+`pip install -e ../battery-utility-calculator`.
 
 Then:
 
