@@ -323,8 +323,6 @@ def init(world: World, n=1):
                     id=0, c_rate=1, volume=0, charge_efficiency=1
                 ),  # unit has no storage
                 "electric_vehicle": electric_vehicle,  # None = household without EV
-                "max_power": 1000,  # max 1.000 kW demand
-                "min_power": 0,  # no minimum demand
                 "bidding_strategies": bidding_strategies,
                 "bidding_params": {
                     "role": "buy",
@@ -366,12 +364,6 @@ def init(world: World, n=1):
                 "baseline_storage": Storage(
                     id=0, c_rate=1, volume=5, charge_efficiency=0.95
                 ),
-                "max_power_charge": 1,  # max 1 kW charge
-                "max_power_discharge": 1,  # max 1 kW discharge
-                "max_soc": 20,  # max 20 kWh of storage capacity (equal to baseline)
-                "min_soc": 0,  # no mimimum fill level
-                "efficiency_charge": 0.975,  # charge and discharge to combine to 95% efficiency
-                "efficiency_discharge": 0.975,
                 "bidding_strategies": bidding_strategies,
                 "bidding_params": {
                     "role": "sell",
@@ -384,17 +376,12 @@ def init(world: World, n=1):
             forecaster=NaiveForecast(
                 index=index,
                 demand=0,
-                availability=1,  # always available
                 energy_demand=forecasts["demand"],
                 solar_gen=forecasts["solar_gen"],
                 wholesale_price=forecasts["wholesale_price"],
                 eeg_price=forecasts["eeg_price"],
                 community_price=forecasts["community_price"],
                 grid_price=forecasts["grid_price"],
-                # no battery demand, fuel price or CO2 price for this simulation
-                battery_demand=0,  # no battery demand
-                fuel_price=0,  # no fuel price
-                co2_price=0,  # no CO2 price
             ),
         )
 
