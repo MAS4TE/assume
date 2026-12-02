@@ -155,7 +155,13 @@ def test_unit_without_ev_is_backwards_compatible():
     assert unit.electric_vehicle is None
     unit_dict = unit.as_dict()
     assert unit_dict["electric_vehicle"] is None
-    assert unit_dict["baseline_storage"] == str(unit.baseline_storage)
+    # one numeric column per storage parameter, in the mas4te_meta table
+    assert unit_dict["unit_type"] == "mas4te"
+    assert unit_dict["storage_volume_kwh"] == 5.0
+    assert unit_dict["storage_c_rate"] == 1.0
+    assert unit_dict["storage_charge_efficiency"] == 0.98
+    assert unit_dict["storage_discharge_efficiency"] == 0.98
+    assert "baseline_storage" not in unit_dict
 
 
 def test_unit_with_ev_stub_as_dict():

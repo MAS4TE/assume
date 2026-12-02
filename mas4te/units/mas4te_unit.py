@@ -104,15 +104,24 @@ class MAS4TEUnit(BaseUnit):
 
     def as_dict(self) -> dict:
         """
-        Return the storage unit's attributes as a dictionary, including specific attributes.
+        Return the unit's attributes as a dictionary, written to the ``mas4te_meta``
+        table of the database.
+
+        The storage is split into one numeric column per parameter, so it can be
+        queried; a household without own storage has a volume of 0.
 
         Returns:
-            dict: The storage unit's attributes as a dictionary.
+            dict: The unit's attributes as a dictionary.
         """
+        storage = self.baseline_storage
         unit_dict = super().as_dict()
         unit_dict.update(
             {
-                "baseline_storage": str(self.baseline_storage),
+                "unit_type": "mas4te",
+                "storage_volume_kwh": float(storage.volume),
+                "storage_c_rate": float(storage.c_rate),
+                "storage_charge_efficiency": float(storage.charge_efficiency),
+                "storage_discharge_efficiency": float(storage.discharge_efficiency),
                 # JSON string (like str() for the storage) so it can be written
                 # to the units_meta table, None if the unit has no EV
                 "electric_vehicle": (
